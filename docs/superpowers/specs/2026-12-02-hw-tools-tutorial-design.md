@@ -16,9 +16,13 @@ covering the tree markings, including that clicking a bottom node fills in the t
     (3) add Coronal under Place; (4) add a second tree for /p/ with Labial;
     (5) associate /p/'s Place to /n/'s Supralaryngeal node; (6) delink /n/'s
     own Place. Then show the finished rule.
-  - Short follow-on, deletion: delete a word-final consonant (set the boundary,
-    mark the segment deleted).
-  - Short follow-on, insertion: insert an epenthetic C from Ø.
+  - Short follow-on, deletion: /t/ is deleted word-finally after /s/. Two
+    trees (/s/, /t/); set the word-final boundary on /t/; mark /t/ deleted.
+  - Short follow-on, insertion: a glottal stop is inserted word-initially
+    before a vowel. Two trees (the new C, the V); set the word-initial
+    boundary on the C; mark the whole C inserted from Ø.
+  - Every example shows its conditioning environment: two segments, one of
+    which may come from or go to Ø. No example is a lone segment.
   - Finish.
 - The tutorial runs on its own practice canvas. Exiting restores the student's
   trees, links and mode exactly.
