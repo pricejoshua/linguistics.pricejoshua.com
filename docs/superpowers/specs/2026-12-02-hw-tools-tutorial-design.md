@@ -8,9 +8,18 @@ covering the tree markings, including that clicking a bottom node fills in the t
 - A "Start tutorial" button on the feature geometry page. No completion tracking.
 - Hands-on walkthrough: a step panel beside the real tool; a step advances once
   the student has done it. Back, Skip step and Exit are always available.
-- Steps: (1) click a bottom node, which fills in every node above it up to C/V/X;
-  (2) click it again to set +/−; (3) add a second tree and build a node in it;
-  (4) associate; (5) delink; (6) insert; (7) delete a segment; then a finish step.
+- The walkthrough is framed as writing real rules, each step saying what it
+  means phonologically:
+  - Main rule, nasal place assimilation (/n/ becomes [m] before /p/):
+    (1) click the bottom node [nasal] under tree 1, which fills in every node
+    above it up to C/V/X; (2) set [nasal] to + and the top node to C;
+    (3) add Coronal under Place; (4) add a second tree for /p/ with Labial;
+    (5) associate /p/'s Place to /n/'s Supralaryngeal node; (6) delink /n/'s
+    own Place. Then show the finished rule.
+  - Short follow-on, deletion: delete a word-final consonant (set the boundary,
+    mark the segment deleted).
+  - Short follow-on, insertion: insert an epenthetic C from Ø.
+  - Finish.
 - The tutorial runs on its own practice canvas. Exiting restores the student's
   trees, links and mode exactly.
 - Wording: "daughter node" for any node under another; "bottom node (feature)"
