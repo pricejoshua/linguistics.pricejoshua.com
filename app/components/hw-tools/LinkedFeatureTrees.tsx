@@ -38,6 +38,12 @@ export interface LinkedFeatureTreesProps {
 /** Horizontal breathing room between adjacent trees. */
 const TREE_GAP = 60;
 
+/** Charis SIL on screen, Times New Roman as the local fallback the export sees — see root.tsx. */
+const SVG_FONT_FAMILY = '"Charis SIL", "Times New Roman", serif';
+
+/** Horizontal room reserved beside a tree for its word/syllable boundary marker. */
+const MARKER_SPACE = 40;
+
 const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(function LinkedFeatureTrees(
   {
     trees,
@@ -76,9 +82,24 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
     const layout = showFull ? computeTreeLayout(tree.state, tree.order) : computePrunedLayout(tree.state, tree.order);
     const visibleNodes = Array.from(layout.values());
     const box = computeBoundingBox(visibleNodes);
+    // A word/syllable boundary marker sits just past the root on the named
+    // side — anchored to the root, not the bounding box, so it stays next to
+    // the segment in the edit view too (where inactive nodes sprawl wide).
+    // Reserve room on the trailing side so it clears the deletion arrow-to-Ø
+    // and the next tree.
+    const lead = tree.position === 'word-initial' || tree.position === 'syllable-initial';
+    const trail = tree.position === 'word-final' || tree.position === 'syllable-final';
+    if (lead) cursor += MARKER_SPACE;
     const offsetX = cursor - box.x;
-    cursor += box.width + TREE_GAP;
-    return { tree, layout, visibleNodes, box, offsetX };
+    const root = visibleNodes.find((n) => n.parent === null);
+    const rootHalf = root ? nodeLabelHalfWidth(root) : 0;
+    const markerX = !root
+      ? 0
+      : lead
+        ? root.x + offsetX - rootHalf - 26
+        : root.x + offsetX + rootHalf + (tree.deleted ? 74 : 26);
+    cursor += box.width + (trail ? MARKER_SPACE : 0) + TREE_GAP;
+    return { tree, layout, visibleNodes, box, offsetX, markerX };
   });
 
   const combinedWidth = Math.max(cursor - TREE_GAP, 1);
@@ -113,7 +134,7 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
       // Pinning it here makes preview and export the same ink.
       color="#14131a"
     >
-      {positioned.map(({ tree, layout, visibleNodes, offsetX }) => {
+      {positioned.map(({ tree, layout, visibleNodes, offsetX, markerX }) => {
         const root = visibleNodes.find((n) => n.parent === null);
         return (
           <g key={tree.id}>
@@ -147,14 +168,17 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
               the label's actual rendered edge, not a fixed guess.
             */}
             {tree.deleted && root && (() => {
-              const lineStart = nodeLabelHalfWidth(root) + 4;
-              const lineEnd = lineStart + 14;
               const rootFontSize = fontSizeFor(root, root.active);
-              // y=0 here is root.y, which is the baseline of the root's own
-              // label text, not its visual center — shift up so the arrow
-              // runs through the middle of the glyphs instead of along
-              // their bottom edge (same fix, same reasoning, as the
-              // insertion annotation in TreeGroup.tsx).
+              // A ring around the root label plus an arrow from that ring out
+              // to Ø — the standard "this whole segment is deleted" marking.
+              const rx = nodeLabelHalfWidth(root) + 7;
+              const ry = rootFontSize * 0.85;
+              const lineStart = rx + 4;
+              const lineEnd = lineStart + 14;
+              // y=0 here is root.y, the label's text baseline, not its visual
+              // center — shift up so the ring and arrow sit on the middle of
+              // the glyphs (same fix, same reasoning, as the insertion
+              // annotation in TreeGroup.tsx).
               const vCenter = -rootFontSize * 0.3;
               return (
                 <g
@@ -162,6 +186,7 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
                   strokeWidth={1.4}
                   transform={`translate(${root.x + offsetX}, ${root.y + vCenter})`}
                 >
+                  <ellipse cx={0} cy={0} rx={rx} ry={ry} fill="none" />
                   <line x1={lineStart} y1={0} x2={lineEnd} y2={0} />
                   <path
                     d={`M ${lineEnd} 0 L ${lineEnd - 6} -4 L ${lineEnd - 6} 4 Z`}
@@ -173,7 +198,7 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
                     y={0}
                     dominantBaseline="central"
                     fontSize={rootFontSize}
-                    fontFamily="sans-serif"
+                    fontFamily={SVG_FONT_FAMILY}
                     stroke="none"
                     fill="currentColor"
                   >
@@ -182,6 +207,29 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
                 </g>
               );
             })()}
+            {/*
+              Word / syllable boundary marker: `#` for the word edge, `σ` for
+              the syllable edge, on the side the position names. Placed inside
+              the bounding box's generous horizontal padding, so no extra
+              layout space is needed.
+            */}
+            {tree.position && root && ((position: NonNullable<typeof tree.position>) => {
+              const glyph = position.startsWith('word') ? '#' : 'σ';
+              const rootFontSize = fontSizeFor(root, root.active);
+              return (
+                <text
+                  x={markerX}
+                  y={root.y - rootFontSize * 0.3}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={rootFontSize * 1.35}
+                  fontFamily={SVG_FONT_FAMILY}
+                  fill="currentColor"
+                >
+                  {glyph}
+                </text>
+              );
+            })(tree.position)}
           </g>
         );
       })}

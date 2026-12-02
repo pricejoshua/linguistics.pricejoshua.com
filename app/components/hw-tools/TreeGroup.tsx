@@ -36,6 +36,12 @@ export interface TreeGroupProps {
   svgElRef: React.RefObject<SVGSVGElement | null>;
 }
 
+/**
+ * Charis SIL on screen (loaded in root.tsx), Times New Roman as the local
+ * fallback the PNG/SVG export actually sees — see the note in root.tsx.
+ */
+const SVG_FONT_FAMILY = '"Charis SIL", "Times New Roman", serif';
+
 const INACTIVE_OPACITY = 0.25;
 /**
  * Literal hexes, not CSS variables: these are drawn on the pinned-white
@@ -251,7 +257,9 @@ export default function TreeGroup({
               return;
             }
             if (insertModeActive) {
-              if (node.active && node.parent !== null) onToggleInserted(node.id);
+              // Any active node, root included — marking the root is how you
+              // show a whole segment inserted from Ø (e.g. an epenthetic C).
+              if (node.active) onToggleInserted(node.id);
               return;
             }
             if (deleteModeActive) {
@@ -375,7 +383,7 @@ export default function TreeGroup({
                   // fonts — only locally-installed fonts affect the exported PNG, so we
                   // name the generic family the browser/OS will actually use for the
                   // raster rather than a web font that's unreachable at export time.
-                  fontFamily="sans-serif"
+                  fontFamily={SVG_FONT_FAMILY}
                   className={beingDragged ? undefined : 'transition-all duration-300 ease-out'}
                 >
                   {line}
@@ -418,7 +426,7 @@ export default function TreeGroup({
                       y={0}
                       dominantBaseline="central"
                       fontSize={fontSize}
-                      fontFamily="sans-serif"
+                      fontFamily={SVG_FONT_FAMILY}
                       stroke="none"
                       fill="currentColor"
                     >

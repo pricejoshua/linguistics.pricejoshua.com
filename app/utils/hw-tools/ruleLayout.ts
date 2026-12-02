@@ -36,6 +36,13 @@ const ARROW: RuleSlotText = { kind: 'text', value: '→' };
 const SLASH: RuleSlotText = { kind: 'text', value: '/' };
 const BLANK: RuleSlotText = { kind: 'text', value: '_' };
 
+/** The environment blank (and any all-underscore text slot) is drawn as one continuous rule, not a run of "_" glyphs — see `RuleDiagram`. */
+export function isBlankSlot(value: string): boolean {
+  return /^_+$/.test(value);
+}
+/** Fixed drawn width for the blank, wide enough to read as "the target's slot" rather than a stray mark. */
+export const BLANK_WIDTH = 46;
+
 /** Flattens the four zones plus the fixed →, /, and blank into the single sequence `layoutRule` lays out. */
 export function assembleRule(rule: Rule): RuleSlot[] {
   return [
@@ -97,6 +104,8 @@ export interface RuleLayout {
   height: number;
   /** Vertical center every slot's bracket/single line is centered on — NOT the same as height/2 when a symbol line needs extra room above it (see `topPad`). */
   midY: number;
+  /** Shared baseline for EVERY matrix slot's category symbol (the "C"/"V" over a bracket). One line for all of them, regardless of how tall each slot's own stack is, so the symbols read as a row. 0 when no slot has a symbol. */
+  symbolBaselineY: number;
 }
 
 function textSlotCoreWidth(value: string): number {
@@ -128,7 +137,7 @@ export function layoutRule(rule: RuleSlot[]): RuleLayout {
 
   for (const slot of rule) {
     if (slot.kind === 'text') {
-      const coreWidth = textSlotCoreWidth(slot.value);
+      const coreWidth = isBlankSlot(slot.value) ? BLANK_WIDTH : textSlotCoreWidth(slot.value);
       const width = coreWidth + parenAllowance(slot.optional);
       slots.push({ kind: 'text', value: slot.value, optional: slot.optional, x: cursor, width });
       cursor += width + SLOT_GAP;
@@ -164,6 +173,9 @@ export function layoutRule(rule: RuleSlot[]): RuleLayout {
   // reference examples, where a standalone bracket and a symbol-topped one
   // bottom out at the same height).
   const midY = topPad + stackHeight / 2;
+  // Every symbol sits on this one line inside the reserved top band, so a
+  // "C" over a two-row matrix and a "V" over a one-row matrix still line up.
+  const symbolBaselineY = hasSymbol ? SYMBOL_LINE_HEIGHT - SYMBOL_GAP : 0;
 
-  return { slots, width, height, midY };
+  return { slots, width, height, midY, symbolBaselineY };
 }

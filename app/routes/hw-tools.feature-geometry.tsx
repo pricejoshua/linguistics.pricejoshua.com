@@ -16,8 +16,20 @@ import {
   type TreeInstance,
   type TreeEndpoint,
   type TreeLink,
+  type TreePosition,
 } from '../utils/hw-tools/treeLinks';
 import type { TreeNodeId } from '../data/hw-tools/featureTreeTopology';
+
+/** The topology root (C/V/X). Marking it inserted/deleted is a whole-segment marking. */
+const ROOT_NODE_ID: TreeNodeId = 'cvx';
+
+const POSITION_OPTIONS: { value: '' | TreePosition; label: string }[] = [
+  { value: '', label: 'No boundary' },
+  { value: 'word-initial', label: 'Word-initial  # __' },
+  { value: 'word-final', label: 'Word-final  __ #' },
+  { value: 'syllable-initial', label: 'Syllable-initial  σ __' },
+  { value: 'syllable-final', label: 'Syllable-final  __ σ' },
+];
 
 type AnnotationMode = 'none' | 'link' | 'insert' | 'delinking' | 'delete';
 
@@ -49,7 +61,7 @@ const MODES: {
     label: 'Insert',
     activeLabel: 'Inserting',
     mark: 'insert',
-    hint: 'Click an active node to mark it inserted from Ø. Click it again to undo.',
+    hint: 'Click an active node to mark it inserted from Ø — click the root to show the whole segment inserted (e.g. an epenthetic C). Click again to undo.',
   },
   {
     id: 'delinking',
@@ -131,7 +143,18 @@ export default function FeatureTreeTool() {
 
   /** Marks a whole segment as deleted by the rule (arrow-to-Ø near its root) — the tree stays fully active/visible, this is a rendering annotation, not a real removal. */
   const handleToggleTreeDeleted = (treeId: string) =>
-    setTrees((ts) => ts.map((t) => (t.id === treeId ? { ...t, deleted: !t.deleted } : t)));
+    setTrees((ts) =>
+      ts.map((t) => {
+        if (t.id !== treeId) return t;
+        const deleted = !t.deleted;
+        // Deleting the segment clears a "whole segment inserted" marking on
+        // the root — the two cannot both hold.
+        const insertedNodes = deleted && t.insertedNodes.has(ROOT_NODE_ID)
+          ? new Set([...t.insertedNodes].filter((id) => id !== ROOT_NODE_ID))
+          : t.insertedNodes;
+        return { ...t, deleted, insertedNodes };
+      }),
+    );
 
   /** Actually removes a tree from the canvas — unlike handleToggleTreeDeleted, this is permanent for this session. */
   const handleRemoveTree = (treeId: string) => {
@@ -177,10 +200,19 @@ export default function FeatureTreeTool() {
       ts.map((t) => {
         if (t.id !== treeId) return t;
         const next = new Set(t.insertedNodes);
-        if (next.has(nodeId)) next.delete(nodeId);
-        else next.add(nodeId);
-        return { ...t, insertedNodes: next };
+        const adding = !next.has(nodeId);
+        if (adding) next.add(nodeId);
+        else next.delete(nodeId);
+        // Inserting the whole segment and deleting it are contradictory — the
+        // last marking wins.
+        const deleted = adding && nodeId === ROOT_NODE_ID ? false : t.deleted;
+        return { ...t, insertedNodes: next, deleted };
       }),
+    );
+
+  const handleSetPosition = (treeId: string, position: '' | TreePosition) =>
+    setTrees((ts) =>
+      ts.map((t) => (t.id === treeId ? { ...t, position: position || undefined } : t)),
     );
 
   const handleToggleDelinked = (treeId: string, childId: TreeNodeId) =>
@@ -272,6 +304,19 @@ export default function FeatureTreeTool() {
               >
                 {tree.collapsed ? 'Locked' : 'Lock'}
               </button>
+              <select
+                value={tree.position ?? ''}
+                onChange={(e) => handleSetPosition(tree.id, e.target.value as '' | TreePosition)}
+                aria-label={`Tree ${i + 1} word/syllable boundary`}
+                title="Draw a # or σ boundary marker beside this tree"
+                className="chip-btn u-notation"
+              >
+                {POSITION_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 onClick={() => handleRemoveTree(tree.id)}
