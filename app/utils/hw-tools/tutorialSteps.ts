@@ -47,7 +47,8 @@ const canvas = (trees: TreeInstance[], links: TreeLink[] = []): TutorialCanvas =
 const npaBottom = () => canvas([tree(1, cycle('nasal'))]);
 const npaValues = () => canvas([edit(npaBottom().trees[0], cycle('cvx'))]);
 const npaCoronal = () => canvas([edit(npaValues().trees[0], toggle('coronal'))]);
-const npaSecond = () => canvas([npaCoronal().trees[0], tree(2, toggle('labial'), cycle('cvx'))]);
+const npaLock = () => canvas([{ ...npaCoronal().trees[0], collapsed: true }]);
+const npaSecond = () => canvas([npaLock().trees[0], tree(2, toggle('labial'), cycle('cvx'))]);
 const npaAssociate = () =>
   canvas(npaSecond().trees, [
     {
@@ -90,6 +91,14 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body: '/n/ is made with the tongue tip. Click Coronal, a daughter node of Place. Place is filled in for you.',
     isDone: (c) => isActive(c.trees[0], 'coronal'),
     goal: npaCoronal,
+  },
+  {
+    id: 'npa-lock',
+    rule: NPA,
+    title: 'Lock the first tree',
+    body: '/n/ is built. Before adding another tree, press “Lock” beside tree 1, above the canvas. It shrinks to the nodes you added, making room for the next one.',
+    isDone: (c) => c.trees[0]?.collapsed ?? false,
+    goal: npaLock,
   },
   {
     id: 'npa-second',
