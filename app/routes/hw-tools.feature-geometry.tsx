@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import LinkedFeatureTrees from '../components/hw-tools/LinkedFeatureTrees';
 import ExportControls from '../components/hw-tools/ExportControls';
 import ModeMark, { type MarkKind } from '../components/hw-tools/ModeMark';
+import TutorialPanel from '../components/hw-tools/TutorialPanel';
+import { TUTORIAL_STEPS, canvasBefore, type TutorialCanvas } from '../utils/hw-tools/tutorialSteps';
 import { toggleNode, cycleLeafValue, activeNodeIds } from '../utils/hw-tools/treeBuilderState';
 import { reorderSibling } from '../utils/hw-tools/treeOrder';
 import { naturalChildOrder, computeTreeLayout, depthOf } from '../utils/hw-tools/treeLayout';
@@ -32,6 +34,12 @@ const POSITION_OPTIONS: { value: '' | TreePosition; label: string }[] = [
 ];
 
 type AnnotationMode = 'none' | 'link' | 'insert' | 'delinking' | 'delete';
+
+/** While the tutorial runs, the student's own work is parked in `saved`. */
+type Tutorial = { index: number; saved: TutorialCanvas & { mode: AnnotationMode } };
+
+/** How long a completed step stays on screen before the next one, so the result is seen. */
+const ADVANCE_DELAY_MS = 800;
 
 /**
  * Each mode is named for the mark it draws, and carries that mark as a drawn
@@ -91,6 +99,7 @@ export default function FeatureTreeTool() {
   const [linkError, setLinkError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const exportRef = useRef<SVGSVGElement>(null);
+  const [tutorial, setTutorial] = useState<Tutorial | null>(null);
 
   const findTree = (treeId: string) => trees.find((t) => t.id === treeId);
 
@@ -240,11 +249,58 @@ export default function FeatureTreeTool() {
     setLinkError(null);
   };
 
+  const loadCanvas = (canvas: TutorialCanvas, nextMode: AnnotationMode = 'none') => {
+    setTrees(canvas.trees);
+    setLinks(canvas.links);
+    setMode(nextMode);
+    setPendingLinkStart(null);
+    setLinkError(null);
+  };
+
+  const startTutorial = () => {
+    setTutorial({ index: 0, saved: { trees, links, mode } });
+    loadCanvas(canvasBefore(0));
+  };
+
+  const goToStep = (index: number, canvas: TutorialCanvas) => {
+    setTutorial((t) => t && { ...t, index });
+    loadCanvas(canvas);
+  };
+
+  const exitTutorial = () => {
+    if (!tutorial) return;
+    loadCanvas(tutorial.saved, tutorial.saved.mode);
+    setTutorial(null);
+  };
+
+  const stepIndex = tutorial?.index ?? null;
+  const stepDone = stepIndex !== null && (TUTORIAL_STEPS[stepIndex].isDone?.({ trees, links }) ?? false);
+
+  /** Moves on once the student has done the step. The cleanup cancels the pause on undo, Back, Skip or Exit. */
+  useEffect(() => {
+    if (stepIndex === null || !stepDone) return;
+    const timer = setTimeout(() => {
+      const next = stepIndex + 1;
+      setTutorial((t) => t && { ...t, index: next });
+      // Within a rule the student keeps what they built; a new rule starts clean.
+      if (TUTORIAL_STEPS[next].rule !== TUTORIAL_STEPS[stepIndex].rule) {
+        const canvas = canvasBefore(next);
+        setTrees(canvas.trees);
+        setLinks(canvas.links);
+      }
+      setMode('none');
+      setPendingLinkStart(null);
+      setLinkError(null);
+    }, ADVANCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [stepIndex, stepDone]);
+
   const hasActiveNodes = trees.some((t) => activeNodeIds(t.state).size > 0);
   const activeMode = MODES.find((m) => m.id === mode);
 
   return (
-    <main className="max-w-6xl mx-auto px-5 py-8">
+    // Wider while the tutorial runs, so its column does not shrink the trees.
+    <main className={`${tutorial ? 'max-w-[96rem]' : 'max-w-6xl'} mx-auto px-5 py-8`}>
       <header className="mb-6 max-w-2xl">
         <h1 className="u-display" style={{ fontSize: '1.6rem' }}>
           Feature geometry trees
@@ -278,6 +334,11 @@ export default function FeatureTreeTool() {
             </p>
           </div>
         </details>
+        {!tutorial && (
+          <button type="button" onClick={startTutorial} className="btn btn-primary mt-3">
+            Start tutorial
+          </button>
+        )}
       </header>
 
       {/*
@@ -286,6 +347,22 @@ export default function FeatureTreeTool() {
         toolbars are attached to it rather than floating as separate rows, so
         it reads as one instrument instead of three stacked control bars.
       */}
+      <div className={tutorial ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] items-start' : undefined}>
+      {tutorial && (
+        <div className="lg:order-last lg:self-stretch">
+          <TutorialPanel
+            index={tutorial.index}
+            onBack={() => goToStep(tutorial.index - 1, canvasBefore(tutorial.index - 1))}
+            onSkip={() => {
+              const next = tutorial.index + 1;
+              const sameRule = TUTORIAL_STEPS[next].rule === TUTORIAL_STEPS[tutorial.index].rule;
+              goToStep(next, sameRule ? TUTORIAL_STEPS[tutorial.index].goal() : canvasBefore(next));
+            }}
+            onNext={() => goToStep(tutorial.index + 1, canvasBefore(tutorial.index + 1))}
+            onExit={exitTutorial}
+          />
+        </div>
+      )}
       <section className="panel overflow-hidden">
         <div
           className="flex flex-wrap items-center gap-2 px-3 py-2 border-b"
@@ -392,6 +469,7 @@ export default function FeatureTreeTool() {
           </p>
         </div>
       </section>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 mt-4">
         <ExportControls svgRef={exportRef} disabled={!hasActiveNodes} filenameBase="feature-tree" />
