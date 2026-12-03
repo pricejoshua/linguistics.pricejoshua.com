@@ -97,7 +97,7 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
       ? 0
       : lead
         ? root.x + offsetX - rootHalf - 26
-        : root.x + offsetX + rootHalf + (tree.deleted ? 74 : 26);
+        : root.x + offsetX + rootHalf + (tree.deleted ? 74 : tree.insertedNodes.has(root.id) ? 52 : 26);
     cursor += box.width + (trail ? MARKER_SPACE : 0) + TREE_GAP;
     return { tree, layout, visibleNodes, box, offsetX, markerX };
   });
@@ -261,9 +261,17 @@ const LinkedFeatureTrees = forwardRef<SVGSVGElement, LinkedFeatureTreesProps>(fu
                 fill="none"
                 stroke="transparent"
                 strokeWidth={14}
-                className="cursor-pointer"
+                className="link-hit cursor-pointer"
+                role="button"
+                tabIndex={0}
+                aria-label="Remove association line"
                 onClick={(e) => {
                   e.stopPropagation();
+                  onRemoveLink(link.id);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
                   onRemoveLink(link.id);
                 }}
               >

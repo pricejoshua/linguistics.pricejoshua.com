@@ -76,7 +76,7 @@ const MODES: {
     label: 'Delink',
     activeLabel: 'Delinking',
     mark: 'delink',
-    hint: 'Click the line between two added nodes to mark it delinked. Click it again to undo.',
+    hint: 'Click the line between two added nodes, or the lower of the two, to mark it delinked. Click again to undo.',
   },
   {
     id: 'delete',
@@ -101,7 +101,7 @@ const HELP: [string, string][] = [
   ['Lock', 'Lock a tree to show only the nodes you added, while you work on another one.'],
   ['Associate', 'With two or more trees, click an added node, then an added node one level up or down in another tree. Click an association line to remove it.'],
   ['Insert', 'Click an added node to mark it inserted from Ø. Click the top node to insert the whole segment. Click again to undo.'],
-  ['Delink', 'Click the line between two added nodes. Click it again to undo.'],
+  ['Delink', 'Click the line between two added nodes, or the lower of the two. Click again to undo.'],
   ['Delete', 'Click any node to mark that whole segment deleted. Click again to undo.'],
   ['Export', '“Copy as PNG” or “Download SVG” takes the diagram into your assignment. “Show export preview” shows what you will get. Nothing is saved when you leave the page.'],
 ];

@@ -224,6 +224,13 @@ a.panel:hover {
   overflow: visible;
 }
 
+/* An association line's hit area is invisible until a keyboard user lands on it. */
+.link-hit:focus-visible {
+  outline: none;
+  stroke: var(--ditto);
+  stroke-opacity: 0.35;
+}
+
 /* Standalone canvas — draws its own edge. Omit when the canvas is inset in a
    .panel, which already provides one. */
 .canvas-framed {

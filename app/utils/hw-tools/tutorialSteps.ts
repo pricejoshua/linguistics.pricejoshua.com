@@ -121,7 +121,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     id: 'npa-delink',
     rule: NPA,
     title: 'Delink the old place',
-    body: '/n/ loses its own coronal place. Press “Delink”, then click the line between Supralaryngeal Node and Place in the first tree.',
+    body: '/n/ loses its own coronal place. Press “Delink”, then click the line between Supralaryngeal Node and Place in the first tree (or Place itself).',
     isDone: (c) => c.trees[0]?.delinkedEdges.has('place') ?? false,
     goal: npaDelink,
   },

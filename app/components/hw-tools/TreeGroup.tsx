@@ -262,6 +262,12 @@ export default function TreeGroup({
               if (node.active) onToggleInserted(node.id);
               return;
             }
+            if (delinkingModeActive) {
+              // A node stands for the line above it. This is also the keyboard
+              // route, and it stops a click on a label from editing the tree.
+              if (node.parent && node.active && layout.get(node.parent)?.active) onToggleDelinked(node.id);
+              return;
+            }
             if (deleteModeActive) {
               onToggleTreeDeleted();
               return;
