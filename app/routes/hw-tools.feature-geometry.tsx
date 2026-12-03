@@ -61,7 +61,7 @@ const MODES: {
     label: 'Associate',
     activeLabel: 'Associating',
     mark: 'associate',
-    hint: 'Click an active node, then an active node one level up or down in another tree. Click an existing association line to remove it.',
+    hint: 'Click an added node, then an added node one level up or down in another tree. Click an existing association line to remove it.',
     needsTwoTrees: true,
   },
   {
@@ -69,14 +69,14 @@ const MODES: {
     label: 'Insert',
     activeLabel: 'Inserting',
     mark: 'insert',
-    hint: 'Click an active node to mark it inserted from Ø — click the root to show the whole segment inserted (e.g. an epenthetic C). Click again to undo.',
+    hint: 'Click an added node to mark it inserted from Ø. Click the top node to show the whole segment inserted (e.g. an epenthetic C). Click again to undo.',
   },
   {
     id: 'delinking',
     label: 'Delink',
     activeLabel: 'Delinking',
     mark: 'delink',
-    hint: 'Click an edge between two active nodes to mark it delinked. Click it again to undo.',
+    hint: 'Click the line between two added nodes to mark it delinked. Click it again to undo.',
   },
   {
     id: 'delete',
@@ -89,7 +89,22 @@ const MODES: {
 ];
 
 const BASE_HINT =
-  'Click a node to add it and its ancestors; click again to remove it and its descendants. Click a leaf to cycle its value: unspecified → + → −. Drag a node sideways, or focus it and press ← →, to swap it with a sibling.';
+  'Click a node to add it, along with every node above it. Click it again to remove it and its daughter nodes. Click a bottom node (feature) to cycle its value: + → − → removed. Drag a node sideways, or focus it and press ← →, to swap it with its sister.';
+
+/** The full reference behind "How this works": one entry per action. */
+const HELP: [string, string][] = [
+  ['Build', 'Click a node to add it. Every node above it is filled in too, so clicking a bottom node (feature) draws the whole path up to C/V/X. Click an added node again to remove it and its daughter nodes.'],
+  ['Set values', 'Click a bottom node (feature) to cycle +, −, then removed. Click the top node to cycle C, V, X, then removed. Removing the top node clears the tree.'],
+  ['Reorder', 'Drag a node sideways, or focus it and press ← →, to swap it with its sister.'],
+  ['Add tree', 'Use “Add tree” for each further segment in the rule. ✕ removes a tree.'],
+  ['Boundary', 'The menu beside each tree draws # (word edge) or σ (syllable edge) before or after it.'],
+  ['Lock', 'Lock a tree to show only the nodes you added, while you work on another one.'],
+  ['Associate', 'With two or more trees, click an added node, then an added node one level up or down in another tree. Click an association line to remove it.'],
+  ['Insert', 'Click an added node to mark it inserted from Ø. Click the top node to insert the whole segment. Click again to undo.'],
+  ['Delink', 'Click the line between two added nodes. Click it again to undo.'],
+  ['Delete', 'Click any node to mark that whole segment deleted. Click again to undo.'],
+  ['Export', '“Copy as PNG” or “Download SVG” takes the diagram into your assignment. “Show export preview” shows what you will get. Nothing is saved when you leave the page.'],
+];
 
 export default function FeatureTreeTool() {
   const [trees, setTrees] = useState<TreeInstance[]>(() => [emptyTreeInstance()]);
@@ -321,18 +336,16 @@ export default function FeatureTreeTool() {
           >
             How this works
           </summary>
-          <div className="u-note mt-3 space-y-2 panel p-4">
-            <p>{BASE_HINT}</p>
-            <p>
-              For a rule spanning more than one segment, add a second tree and use{' '}
-              <strong style={{ color: 'var(--ink)' }}>Associate</strong> to draw a line between
-              active nodes in different trees, one tier apart.
-            </p>
-            <p>
-              <strong style={{ color: 'var(--ink)' }}>Lock</strong> a tree to collapse it to just
-              its active nodes while you work on another one.
-            </p>
-          </div>
+          <dl className="u-note mt-3 space-y-2 panel p-4">
+            {HELP.map(([term, text]) => (
+              <div key={term}>
+                <dt className="inline font-semibold" style={{ color: 'var(--ink)' }}>
+                  {term}.
+                </dt>{' '}
+                <dd className="inline">{text}</dd>
+              </div>
+            ))}
+          </dl>
         </details>
         {!tutorial && (
           <button type="button" onClick={startTutorial} className="btn btn-primary mt-3">
@@ -376,7 +389,7 @@ export default function FeatureTreeTool() {
                 type="button"
                 onClick={() => handleToggleLock(tree.id)}
                 aria-pressed={tree.collapsed}
-                title={tree.collapsed ? 'Show every node again' : 'Collapse to only the active nodes'}
+                title={tree.collapsed ? 'Show every node again' : 'Show only the nodes you added'}
                 className="chip-btn"
               >
                 {tree.collapsed ? 'Locked' : 'Lock'}

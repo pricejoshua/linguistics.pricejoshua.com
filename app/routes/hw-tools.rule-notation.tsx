@@ -13,6 +13,16 @@ function hasContent(rule: Rule): boolean {
   return [...rule.target, ...rule.change, ...rule.environmentLeft, ...rule.environmentRight].some(slotHasContent);
 }
 
+/** The full reference behind "How this works": one entry per action. */
+const HELP: [string, string][] = [
+  ['Zones', 'Target is what changes, Change is what it becomes, and Before and After are the environment on either side of the blank.'],
+  ['Symbols', 'Use the C, V, X, Ø and # buttons, or “+ Symbol” to type your own.'],
+  ['Feature matrices', '“+ Matrix” adds a bracketed list of features. “+ matrix” beside a symbol puts one under it. “+ Feature” adds a row and ✕ removes one. Removing the only row leaves the bare symbol, if there is one.'],
+  ['Special characters', 'The α… button inserts α, β, γ, δ, ε or Ø. Beside a feature row it adds the character in front of the feature.'],
+  ['Arrange', '( ) marks an item optional, ← → move it, and the ✕ under it removes it.'],
+  ['Export', '“Copy as PNG” or “Download SVG” takes the rule into your assignment. Nothing is saved when you leave the page.'],
+];
+
 export default function RuleNotationTool() {
   const [rule, setRule] = useState<Rule>(emptyRule());
   const exportRef = useRef<SVGSVGElement>(null);
@@ -22,12 +32,30 @@ export default function RuleNotationTool() {
     <main className="max-w-6xl mx-auto px-5 py-8">
       <header className="mb-6 max-w-2xl">
         <h1 className="u-display" style={{ fontSize: '1.6rem' }}>
-          Rule notation
+          Classical Generative Rule Notation
         </h1>
         <p className="u-note mt-2">
           Fill in the four zones of the rule. The arrow, slash and blank are already in place — the
           editor below is laid out in the shape of the rule you are writing.
         </p>
+        <details className="mt-3">
+          <summary
+            className="u-note cursor-pointer inline-flex items-center gap-1.5 select-none"
+            style={{ color: 'var(--ditto)' }}
+          >
+            How this works
+          </summary>
+          <dl className="u-note mt-3 space-y-2 panel p-4">
+            {HELP.map(([term, text]) => (
+              <div key={term}>
+                <dt className="inline font-semibold" style={{ color: 'var(--ink)' }}>
+                  {term}.
+                </dt>{' '}
+                <dd className="inline">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       </header>
 
       {/*
@@ -41,7 +69,7 @@ export default function RuleNotationTool() {
         <div className="canvas canvas-framed p-6 flex items-center min-h-24">
           {/* Always mounted so the export ref is populated whenever the export
               buttons are live. An empty rule simply draws nothing. */}
-          <RuleDiagram ref={exportRef} rule={rule} label="Rule notation preview" />
+          <RuleDiagram ref={exportRef} rule={rule} label="Classical Generative Rule Notation preview" />
           {!filled && (
             <p className="u-note">
               Nothing yet. Add a symbol or a feature matrix to a zone below and it appears here.
