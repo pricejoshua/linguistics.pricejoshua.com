@@ -49,7 +49,7 @@ export default function HwToolsOverview() {
 
         <Link to="/hw-tools/rule-notation" className="panel p-5 flex flex-col gap-3 no-underline" style={{ color: 'inherit' }}>
           <h2 className="u-display" style={{ fontSize: '1.1rem' }}>
-            Rule notation
+            Classical Generative Rule Notation
           </h2>
           <div className="canvas canvas-framed p-4 flex flex-1 items-center justify-center min-h-24">
             <RuleDiagram rule={exampleRule} label="Example rule: intervocalic voicing" />

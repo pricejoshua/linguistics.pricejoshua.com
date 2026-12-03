@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import LinkedFeatureTrees from '../components/hw-tools/LinkedFeatureTrees';
 import ExportControls from '../components/hw-tools/ExportControls';
 import ModeMark, { type MarkKind } from '../components/hw-tools/ModeMark';
+import TutorialPanel from '../components/hw-tools/TutorialPanel';
+import { TUTORIAL_STEPS, canvasBefore, type TutorialCanvas } from '../utils/hw-tools/tutorialSteps';
 import { toggleNode, cycleLeafValue, activeNodeIds } from '../utils/hw-tools/treeBuilderState';
 import { reorderSibling } from '../utils/hw-tools/treeOrder';
 import { naturalChildOrder, computeTreeLayout, depthOf } from '../utils/hw-tools/treeLayout';
@@ -16,10 +18,28 @@ import {
   type TreeInstance,
   type TreeEndpoint,
   type TreeLink,
+  type TreePosition,
 } from '../utils/hw-tools/treeLinks';
 import type { TreeNodeId } from '../data/hw-tools/featureTreeTopology';
 
+/** The topology root (C/V/X). Marking it inserted/deleted is a whole-segment marking. */
+const ROOT_NODE_ID: TreeNodeId = 'cvx';
+
+const POSITION_OPTIONS: { value: '' | TreePosition; label: string }[] = [
+  { value: '', label: 'No boundary' },
+  { value: 'word-initial', label: 'Word-initial  # __' },
+  { value: 'word-final', label: 'Word-final  __ #' },
+  { value: 'syllable-initial', label: 'Syllable-initial  σ __' },
+  { value: 'syllable-final', label: 'Syllable-final  __ σ' },
+];
+
 type AnnotationMode = 'none' | 'link' | 'insert' | 'delinking' | 'delete';
+
+/** While the tutorial runs, the student's own work is parked in `saved`. */
+type Tutorial = { index: number; saved: TutorialCanvas & { mode: AnnotationMode } };
+
+/** How long a completed step stays on screen before the next one, so the result is seen. */
+const ADVANCE_DELAY_MS = 800;
 
 /**
  * Each mode is named for the mark it draws, and carries that mark as a drawn
@@ -41,7 +61,7 @@ const MODES: {
     label: 'Associate',
     activeLabel: 'Associating',
     mark: 'associate',
-    hint: 'Click an active node, then an active node one level up or down in another tree. Click an existing association line to remove it.',
+    hint: 'Click an added node, then an added node one level up or down in another tree. Click an existing association line to remove it.',
     needsTwoTrees: true,
   },
   {
@@ -49,14 +69,14 @@ const MODES: {
     label: 'Insert',
     activeLabel: 'Inserting',
     mark: 'insert',
-    hint: 'Click an active node to mark it inserted from Ø. Click it again to undo.',
+    hint: 'Click an added node to mark it inserted from Ø. Click the top node to show the whole segment inserted (e.g. an epenthetic C). Click again to undo.',
   },
   {
     id: 'delinking',
     label: 'Delink',
     activeLabel: 'Delinking',
     mark: 'delink',
-    hint: 'Click an edge between two active nodes to mark it delinked. Click it again to undo.',
+    hint: 'Click the line between two added nodes, or the lower of the two, to mark it delinked. Click again to undo.',
   },
   {
     id: 'delete',
@@ -69,7 +89,22 @@ const MODES: {
 ];
 
 const BASE_HINT =
-  'Click a node to add it and its ancestors; click again to remove it and its descendants. Click a leaf to cycle its value: unspecified → + → −. Drag a node sideways, or focus it and press ← →, to swap it with a sibling.';
+  'Click a node to add it, along with every node above it. Click it again to remove it and its daughter nodes. Click a bottom node (feature) to cycle its value: + → − → removed. Drag a node sideways, or focus it and press ← →, to swap it with its sister.';
+
+/** The full reference behind "How this works": one entry per action. */
+const HELP: [string, string][] = [
+  ['Build', 'Click a node to add it. Every node above it is filled in too, so clicking a bottom node (feature) draws the whole path up to C/V/X. Click an added node again to remove it and its daughter nodes.'],
+  ['Set values', 'Click a bottom node (feature) to cycle +, −, then removed. Click the top node to cycle C, V, X, then removed. Removing the top node clears the tree.'],
+  ['Reorder', 'Drag a node sideways, or focus it and press ← →, to swap it with its sister.'],
+  ['Add tree', 'Use “Add tree” for each further segment in the rule. ✕ removes a tree.'],
+  ['Boundary', 'The menu beside each tree draws # (word edge) or σ (syllable edge) before or after it.'],
+  ['Lock', 'Lock a tree to show only the nodes you added, while you work on another one.'],
+  ['Associate', 'With two or more trees, click an added node, then an added node one level up or down in another tree. Click an association line to remove it.'],
+  ['Insert', 'Click an added node to mark it inserted from Ø. Click the top node to insert the whole segment. Click again to undo.'],
+  ['Delink', 'Click the line between two added nodes, or the lower of the two. Click again to undo.'],
+  ['Delete', 'Click any node to mark that whole segment deleted. Click again to undo.'],
+  ['Export', '“Copy as PNG” or “Download SVG” takes the diagram into your assignment. “Show export preview” shows what you will get. Nothing is saved when you leave the page.'],
+];
 
 export default function FeatureTreeTool() {
   const [trees, setTrees] = useState<TreeInstance[]>(() => [emptyTreeInstance()]);
@@ -79,6 +114,7 @@ export default function FeatureTreeTool() {
   const [linkError, setLinkError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const exportRef = useRef<SVGSVGElement>(null);
+  const [tutorial, setTutorial] = useState<Tutorial | null>(null);
 
   const findTree = (treeId: string) => trees.find((t) => t.id === treeId);
 
@@ -131,7 +167,18 @@ export default function FeatureTreeTool() {
 
   /** Marks a whole segment as deleted by the rule (arrow-to-Ø near its root) — the tree stays fully active/visible, this is a rendering annotation, not a real removal. */
   const handleToggleTreeDeleted = (treeId: string) =>
-    setTrees((ts) => ts.map((t) => (t.id === treeId ? { ...t, deleted: !t.deleted } : t)));
+    setTrees((ts) =>
+      ts.map((t) => {
+        if (t.id !== treeId) return t;
+        const deleted = !t.deleted;
+        // Deleting the segment clears a "whole segment inserted" marking on
+        // the root — the two cannot both hold.
+        const insertedNodes = deleted && t.insertedNodes.has(ROOT_NODE_ID)
+          ? new Set([...t.insertedNodes].filter((id) => id !== ROOT_NODE_ID))
+          : t.insertedNodes;
+        return { ...t, deleted, insertedNodes };
+      }),
+    );
 
   /** Actually removes a tree from the canvas — unlike handleToggleTreeDeleted, this is permanent for this session. */
   const handleRemoveTree = (treeId: string) => {
@@ -177,10 +224,19 @@ export default function FeatureTreeTool() {
       ts.map((t) => {
         if (t.id !== treeId) return t;
         const next = new Set(t.insertedNodes);
-        if (next.has(nodeId)) next.delete(nodeId);
-        else next.add(nodeId);
-        return { ...t, insertedNodes: next };
+        const adding = !next.has(nodeId);
+        if (adding) next.add(nodeId);
+        else next.delete(nodeId);
+        // Inserting the whole segment and deleting it are contradictory — the
+        // last marking wins.
+        const deleted = adding && nodeId === ROOT_NODE_ID ? false : t.deleted;
+        return { ...t, insertedNodes: next, deleted };
       }),
+    );
+
+  const handleSetPosition = (treeId: string, position: '' | TreePosition) =>
+    setTrees((ts) =>
+      ts.map((t) => (t.id === treeId ? { ...t, position: position || undefined } : t)),
     );
 
   const handleToggleDelinked = (treeId: string, childId: TreeNodeId) =>
@@ -208,11 +264,58 @@ export default function FeatureTreeTool() {
     setLinkError(null);
   };
 
+  const loadCanvas = (canvas: TutorialCanvas, nextMode: AnnotationMode = 'none') => {
+    setTrees(canvas.trees);
+    setLinks(canvas.links);
+    setMode(nextMode);
+    setPendingLinkStart(null);
+    setLinkError(null);
+  };
+
+  const startTutorial = () => {
+    setTutorial({ index: 0, saved: { trees, links, mode } });
+    loadCanvas(canvasBefore(0));
+  };
+
+  const goToStep = (index: number, canvas: TutorialCanvas) => {
+    setTutorial((t) => t && { ...t, index });
+    loadCanvas(canvas);
+  };
+
+  const exitTutorial = () => {
+    if (!tutorial) return;
+    loadCanvas(tutorial.saved, tutorial.saved.mode);
+    setTutorial(null);
+  };
+
+  const stepIndex = tutorial?.index ?? null;
+  const stepDone = stepIndex !== null && (TUTORIAL_STEPS[stepIndex].isDone?.({ trees, links }) ?? false);
+
+  /** Moves on once the student has done the step. The cleanup cancels the pause on undo, Back, Skip or Exit. */
+  useEffect(() => {
+    if (stepIndex === null || !stepDone) return;
+    const timer = setTimeout(() => {
+      const next = stepIndex + 1;
+      setTutorial((t) => t && { ...t, index: next });
+      // Within a rule the student keeps what they built; a new rule starts clean.
+      if (TUTORIAL_STEPS[next].rule !== TUTORIAL_STEPS[stepIndex].rule) {
+        const canvas = canvasBefore(next);
+        setTrees(canvas.trees);
+        setLinks(canvas.links);
+      }
+      setMode('none');
+      setPendingLinkStart(null);
+      setLinkError(null);
+    }, ADVANCE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [stepIndex, stepDone]);
+
   const hasActiveNodes = trees.some((t) => activeNodeIds(t.state).size > 0);
   const activeMode = MODES.find((m) => m.id === mode);
 
   return (
-    <main className="max-w-6xl mx-auto px-5 py-8">
+    // Wider while the tutorial runs, so its column does not shrink the trees.
+    <main className={`${tutorial ? 'max-w-[96rem]' : 'max-w-6xl'} mx-auto px-5 py-8`}>
       <header className="mb-6 max-w-2xl">
         <h1 className="u-display" style={{ fontSize: '1.6rem' }}>
           Feature geometry trees
@@ -233,19 +336,22 @@ export default function FeatureTreeTool() {
           >
             How this works
           </summary>
-          <div className="u-note mt-3 space-y-2 panel p-4">
-            <p>{BASE_HINT}</p>
-            <p>
-              For a rule spanning more than one segment, add a second tree and use{' '}
-              <strong style={{ color: 'var(--ink)' }}>Associate</strong> to draw a line between
-              active nodes in different trees, one tier apart.
-            </p>
-            <p>
-              <strong style={{ color: 'var(--ink)' }}>Lock</strong> a tree to collapse it to just
-              its active nodes while you work on another one.
-            </p>
-          </div>
+          <dl className="u-note mt-3 space-y-2 panel p-4">
+            {HELP.map(([term, text]) => (
+              <div key={term}>
+                <dt className="inline font-semibold" style={{ color: 'var(--ink)' }}>
+                  {term}.
+                </dt>{' '}
+                <dd className="inline">{text}</dd>
+              </div>
+            ))}
+          </dl>
         </details>
+        {!tutorial && (
+          <button type="button" onClick={startTutorial} className="btn btn-primary mt-3">
+            Start tutorial
+          </button>
+        )}
       </header>
 
       {/*
@@ -254,6 +360,24 @@ export default function FeatureTreeTool() {
         toolbars are attached to it rather than floating as separate rows, so
         it reads as one instrument instead of three stacked control bars.
       */}
+      <div className={tutorial ? 'grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] items-start' : undefined}>
+      {tutorial && (
+        <div className="lg:order-last lg:self-stretch">
+          <TutorialPanel
+            step={TUTORIAL_STEPS[tutorial.index]}
+            index={tutorial.index}
+            total={TUTORIAL_STEPS.length}
+            onBack={() => goToStep(tutorial.index - 1, canvasBefore(tutorial.index - 1))}
+            onSkip={() => {
+              const next = tutorial.index + 1;
+              const sameRule = TUTORIAL_STEPS[next].rule === TUTORIAL_STEPS[tutorial.index].rule;
+              goToStep(next, sameRule ? TUTORIAL_STEPS[tutorial.index].goal() : canvasBefore(next));
+            }}
+            onNext={() => goToStep(tutorial.index + 1, canvasBefore(tutorial.index + 1))}
+            onExit={exitTutorial}
+          />
+        </div>
+      )}
       <section className="panel overflow-hidden">
         <div
           className="flex flex-wrap items-center gap-2 px-3 py-2 border-b"
@@ -267,11 +391,24 @@ export default function FeatureTreeTool() {
                 type="button"
                 onClick={() => handleToggleLock(tree.id)}
                 aria-pressed={tree.collapsed}
-                title={tree.collapsed ? 'Show every node again' : 'Collapse to only the active nodes'}
+                title={tree.collapsed ? 'Show every node again' : 'Show only the nodes you added'}
                 className="chip-btn"
               >
                 {tree.collapsed ? 'Locked' : 'Lock'}
               </button>
+              <select
+                value={tree.position ?? ''}
+                onChange={(e) => handleSetPosition(tree.id, e.target.value as '' | TreePosition)}
+                aria-label={`Tree ${i + 1} word/syllable boundary`}
+                title="Draw a # or σ boundary marker beside this tree"
+                className="chip-btn u-notation"
+              >
+                {POSITION_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 onClick={() => handleRemoveTree(tree.id)}
@@ -347,6 +484,7 @@ export default function FeatureTreeTool() {
           </p>
         </div>
       </section>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2 mt-4">
         <ExportControls svgRef={exportRef} disabled={!hasActiveNodes} filenameBase="feature-tree" />

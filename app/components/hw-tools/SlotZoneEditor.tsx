@@ -38,6 +38,27 @@ export default function SlotZoneEditor({ label, slots, onChange }: SlotZoneEdito
     updateSlot(index, { ...slot, optional: !slot.optional });
   };
 
+  /**
+   * Removing a feature row from a matrix. Deleting the last one would leave an
+   * empty pair of brackets, which is never what's wanted: if the matrix was
+   * built under a symbol (C, V…), fall back to that bare symbol; otherwise
+   * reset to a single empty row so the editor stays usable.
+   */
+  const removeMatrixValue = (index: number, j: number) => {
+    const slot = slots[index];
+    if (slot.kind !== 'matrix') return;
+    if (slot.values.length <= 1) {
+      updateSlot(
+        index,
+        slot.symbol !== undefined && slot.symbol !== ''
+          ? { kind: 'text', value: slot.symbol, optional: slot.optional }
+          : { ...slot, values: [''] },
+      );
+      return;
+    }
+    updateSlot(index, { ...slot, values: slot.values.filter((_, k) => k !== j) });
+  };
+
   return (
     <div className="panel p-3">
       <div className="u-label mb-2">{label}</div>
@@ -141,7 +162,7 @@ export default function SlotZoneEditor({ label, slots, onChange }: SlotZoneEdito
                           />
                           <button
                             type="button"
-                            onClick={() => updateSlot(i, { ...slot, values: slot.values.filter((_, k) => k !== j) })}
+                            onClick={() => removeMatrixValue(i, j)}
                             aria-label={`Remove feature ${j + 1}`}
                             title="Remove this feature"
                             className="btn btn-quiet btn-danger"

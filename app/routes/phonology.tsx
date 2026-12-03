@@ -4,11 +4,11 @@ import { extractPhonesFromHtml } from '../utils/parser';
 import MinimalDistinguishingFeatureSets from './MinimalDistinguishingFeatureSets';
 import {
   phoneData,
-  features,
+  explorerFeatures,
   majorClasses,
   getPhoneCategory,
 } from '../data/phonology/phoneData';
-import type { FeatureValue, MajorClassName } from '../data/phonology/phoneData';
+import type { MajorClassName } from '../data/phonology/phoneData';
 
 const PhoneticsFeaturesApp: React.FC = () => {
   // State types
@@ -51,11 +51,13 @@ const PhoneticsFeaturesApp: React.FC = () => {
     setSelectedClass('');
   };
 
-  const commonFeatures = useMemo<Record<string, FeatureValue>>(() => {
+  const commonFeatures = useMemo<Record<string, string>>(() => {
     if (selectedPhones.length === 0) return {};
-    const common: Record<string, FeatureValue> = {};
-    features.forEach(feature => {
-      const values = selectedPhones.map(phone => phoneData[phone][feature]).filter(v => v);
+    const common: Record<string, string> = {};
+    explorerFeatures.forEach(feature => {
+      const values = selectedPhones
+        .map(phone => phoneData[phone][feature])
+        .filter((v): v is NonNullable<typeof v> => Boolean(v));
       if (values.length === selectedPhones.length && new Set(values).size === 1) {
         common[feature] = values[0];
       }
@@ -86,16 +88,20 @@ const PhoneticsFeaturesApp: React.FC = () => {
     // Complement set: all phones in universe not selected
     const complement = universe.filter(p => !selectedPhones.includes(p));
     // For each feature, check if all selected share a value, and all complement do not
-    const result: Record<string, FeatureValue> = {};
-    features.forEach(feature => {
-      const selVals = selectedPhones.map(p => phoneData[p]?.[feature]).filter(v => v);
+    const result: Record<string, string> = {};
+    explorerFeatures.forEach(feature => {
+      const selVals = selectedPhones
+        .map(p => phoneData[p]?.[feature])
+        .filter((v): v is NonNullable<typeof v> => Boolean(v));
       if (selVals.length !== selectedPhones.length) return; // skip if missing
       const selVal = selVals[0];
       if (!selVal) return;
       if (!selVals.every(v => v === selVal)) return;
       // Now check complement
       if (complement.length === 0) return;
-      const compVals = complement.map(p => phoneData[p]?.[feature]).filter(v => v);
+      const compVals = complement
+        .map(p => phoneData[p]?.[feature])
+        .filter((v): v is NonNullable<typeof v> => Boolean(v));
       // If all complement phones have a value, and none match selVal, it's distinctive
       if (compVals.length === complement.length && !compVals.includes(selVal)) {
         result[feature] = selVal;
@@ -328,7 +334,13 @@ const PhoneticsFeaturesApp: React.FC = () => {
                   <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
                     {Object.entries(commonFeatures).map(([feature, value]) => (
                       <div key={feature} className="text-sm">
-                        <span className="font-medium">{feature}:</span> {value}
+                        {feature === 'place' ? (
+                          <span className="font-medium">{value}</span>
+                        ) : (
+                          <>
+                            <span className="font-medium">{feature}:</span> {value}
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -341,7 +353,13 @@ const PhoneticsFeaturesApp: React.FC = () => {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                     {Object.entries(distinctiveFeatures).map(([feature, value]) => (
                       <div key={feature} className="text-sm font-mono">
-                        <span className="font-medium">{feature}:</span> {value}
+                        {feature === 'place' ? (
+                          <span className="font-medium">{value}</span>
+                        ) : (
+                          <>
+                            <span className="font-medium">{feature}:</span> {value}
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -354,7 +372,7 @@ const PhoneticsFeaturesApp: React.FC = () => {
                   selectedPhones={selectedPhones}
                   validImportedPhones={validImportedPhones || []}
                   phoneData={phoneData}
-                  features={features}
+                  features={explorerFeatures}
                   limitToImported={limitToImported}
                 />
               )}
@@ -422,7 +440,7 @@ const PhoneticsFeaturesApp: React.FC = () => {
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-800">
                     <th className="px-3 py-2 text-left font-medium text-gray-900 dark:text-gray-100">Phone</th>
-                    {features.map(feature => (
+                    {explorerFeatures.map(feature => (
                       <th key={feature} className="px-3 py-2 text-center font-medium text-gray-900 dark:text-gray-100 min-w-[80px]">
                         {feature}
                       </th>
@@ -433,7 +451,7 @@ const PhoneticsFeaturesApp: React.FC = () => {
                   {selectedPhones.map(phone => (
                     <tr key={phone} className="border-t border-gray-200 dark:border-gray-700">
                       <td className="px-3 py-2 font-mono font-bold text-lg">{phone}</td>
-                      {features.map(feature => {
+                      {explorerFeatures.map(feature => {
                         const value = phoneData[phone][feature];
                         const isCommon = commonFeatures[feature] === value;
                         return (

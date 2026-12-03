@@ -14,11 +14,20 @@ function generateId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+/**
+ * Where this segment sits in the word/syllable — drawn as a boundary marker
+ * (`#` for the word edge, `σ` for the syllable edge) on the matching side of
+ * the tree. `undefined` draws nothing.
+ */
+export type TreePosition = 'word-initial' | 'word-final' | 'syllable-initial' | 'syllable-final';
+
 /** One tree in a multi-tree ("linked trees") canvas. `id` is stable across add/remove — never a positional index, since links reference it directly. */
 export interface TreeInstance {
   id: string;
   state: TreeBuilderState;
   order: SiblingOrder;
+  /** Word/syllable boundary position, rendered as a `#` or `σ` marker beside the tree. */
+  position?: TreePosition;
   /** "Saved" — renders only this tree's active nodes, tightly laid out, instead of the full topology. Toggling/linking still work; there's just nothing inactive left to click on until it's edited again. */
   collapsed: boolean;
   /** Whole segment marked deleted — rendered with an arrow to Ø near the root, and the whole tree dimmed. Whole-tree only, not per-feature. */

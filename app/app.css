@@ -19,13 +19,12 @@
 --------------------------------------------------------------------------- */
 
 @theme {
-  /* Gentium Plus is SIL's own text face — it carries the full IPA range, which
-     is the actual requirement here, not a stylistic preference. Archivo is the
-     UI grotesque; Noto Sans Mono sets feature values and matrices.
-     Every stack has real fallbacks: the previous `--font-sans: "Doulos SIL"`
-     named a font Google Fonts does not serve and listed no fallback, so it
-     silently resolved to the browser default. */
-  --font-display: "Gentium Plus", "Charis SIL", Georgia, "Times New Roman", serif;
+  /* Charis SIL is SIL's own text face — it carries the full IPA range, which
+     is the actual requirement here, not a stylistic preference. Times New
+     Roman is the fallback: near-universal, and close enough in metrics that a
+     student pasting an export into Word sees roughly the same thing. Archivo
+     is the UI grotesque; Noto Sans Mono sets feature values and matrices. */
+  --font-display: "Charis SIL", "Times New Roman", serif;
   --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Noto Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
@@ -223,6 +222,13 @@ a.panel:hover {
 .mode-mark {
   flex: none;
   overflow: visible;
+}
+
+/* An association line's hit area is invisible until a keyboard user lands on it. */
+.link-hit:focus-visible {
+  outline: none;
+  stroke: var(--ditto);
+  stroke-opacity: 0.35;
 }
 
 /* Standalone canvas — draws its own edge. Omit when the canvas is inset in a

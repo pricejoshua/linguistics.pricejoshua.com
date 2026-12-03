@@ -4,7 +4,7 @@ import SiteHeader from '../components/SiteHeader';
 const TABS = [
   { to: '/hw-tools', label: 'Overview', end: true },
   { to: '/hw-tools/feature-geometry', label: 'Feature tree', end: false },
-  { to: '/hw-tools/rule-notation', label: 'Rule notation', end: false },
+  { to: '/hw-tools/rule-notation', label: 'Classical Generative Rule Notation', end: false },
 ];
 
 export default function HwToolsLayout() {
