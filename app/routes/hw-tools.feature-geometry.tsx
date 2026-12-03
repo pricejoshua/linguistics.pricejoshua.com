@@ -364,7 +364,9 @@ export default function FeatureTreeTool() {
       {tutorial && (
         <div className="lg:order-last lg:self-stretch">
           <TutorialPanel
+            step={TUTORIAL_STEPS[tutorial.index]}
             index={tutorial.index}
+            total={TUTORIAL_STEPS.length}
             onBack={() => goToStep(tutorial.index - 1, canvasBefore(tutorial.index - 1))}
             onSkip={() => {
               const next = tutorial.index + 1;

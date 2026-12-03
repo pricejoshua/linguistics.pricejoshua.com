@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { TUTORIAL_STEPS } from '../../utils/hw-tools/tutorialSteps';
 
 export interface TutorialPanelProps {
+  step: { rule: string; title: string; body: string; isDone: unknown };
   index: number;
+  total: number;
   onBack(): void;
   onSkip(): void;
   onNext(): void;
   onExit(): void;
 }
 
-export default function TutorialPanel({ index, onBack, onSkip, onNext, onExit }: TutorialPanelProps) {
-  const step = TUTORIAL_STEPS[index];
-  const last = index === TUTORIAL_STEPS.length - 1;
+export default function TutorialPanel({ step, index, total, onBack, onSkip, onNext, onExit }: TutorialPanelProps) {
+  const last = index === total - 1;
   const ref = useRef<HTMLElement>(null);
 
   // The Start button disappears when the tutorial opens; without this a
@@ -22,7 +22,7 @@ export default function TutorialPanel({ index, onBack, onSkip, onNext, onExit }:
     <aside ref={ref} tabIndex={-1} aria-label="Tutorial" className="panel p-4 lg:sticky lg:top-4">
       <div aria-live="polite">
         <p className="u-label">
-          {step.rule} · Step {index + 1} of {TUTORIAL_STEPS.length}
+          {step.rule} · Step {index + 1} of {total}
         </p>
         <h2 className="u-display mt-2" style={{ fontSize: '1.1rem' }}>
           {step.title}
